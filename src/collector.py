@@ -68,7 +68,12 @@ class Collector:
 
     @staticmethod
     def extract_sender(event: Any) -> Dict[str, str]:
-        """从事件里取昵称 / 群名片 / 角色（官方侧通常只有昵称）。"""
+        """从事件里取昵称 / 群名片 / 角色。
+
+        官方通道：昵称走 `get_sender_name()`（适配器读 `author.username`），角色在原始
+        载荷 `raw_data.author.member_role`（`member` / `admin` / `owner`）——botpy 的消息
+        对象不暴露该字段，且 `raw_message` 不是 dict，只能从原始载荷取。
+        """
         nickname = ""
         for method_name in ("get_sender_name", "get_sender_nickname"):
             method = getattr(event, method_name, None)
@@ -91,6 +96,12 @@ class Collector:
                 role = str(sender.get("role") or "").strip()
                 if not nickname:
                     nickname = str(sender.get("nickname") or "").strip()
+        if not role:
+            # QQ 官方通道：raw_message 是 botpy 对象（不是 dict），角色只在原始载荷里
+            raw_data = getattr(raw, "raw_data", None)
+            author = raw_data.get("author") if isinstance(raw_data, dict) else None
+            if isinstance(author, dict):
+                role = str(author.get("member_role") or "").strip()
         if not nickname:
             sender_obj = getattr(getattr(event, "message_obj", None), "sender", None)
             nickname = str(getattr(sender_obj, "nickname", "") or "").strip()

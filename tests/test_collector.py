@@ -191,6 +191,33 @@ def test_extract_sender_from_onebot_raw(tmp_path):
     assert meta == {"nickname": "卡片名", "card": "一班小明", "role": "admin"}
 
 
+def test_extract_sender_official_reads_member_role(tmp_path):
+    """官方通道：角色只能从原始载荷 raw_data.author.member_role 取。"""
+    event = types.SimpleNamespace(
+        get_sender_name=lambda: "官方昵称",
+        message_obj=types.SimpleNamespace(
+            raw_message=types.SimpleNamespace(raw_data={"author": {"member_role": "owner"}}),
+            sender=types.SimpleNamespace(nickname="官方昵称"),
+        ),
+    )
+    meta = Collector.extract_sender(event)
+    assert meta["role"] == "owner"
+    assert meta["nickname"] == "官方昵称"
+
+
+def test_extract_sender_official_without_member_role(tmp_path):
+    """原始载荷没有角色字段时不得报错，退化为空串。"""
+    event = types.SimpleNamespace(
+        get_sender_name=lambda: "官方昵称",
+        message_obj=types.SimpleNamespace(
+            raw_message=types.SimpleNamespace(raw_data={"author": {}}),
+            sender=types.SimpleNamespace(nickname="官方昵称"),
+        ),
+    )
+    meta = Collector.extract_sender(event)
+    assert meta["role"] == ""
+
+
 def test_extract_sender_official_without_raw(tmp_path):
     event = types.SimpleNamespace(
         get_sender_name=lambda: "官方昵称",
